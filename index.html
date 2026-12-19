@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SIMS - SUT</title>
+  <meta name="theme-color" content="#0b2545">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SIMS - SUT">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b2545; }
+    #app { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; background: #ffffff; }
+    #bar {
+      display: none; position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 10;
+      align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+      background: #0b2545; color: #ffffff; font: 14px/1.4 system-ui, sans-serif;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    #bar span { flex: 1; }
+    #bar button { border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+    #install { background: #f5b93c; color: #0b2545; font-weight: 600; }
+    #close { background: transparent; color: #ffffff; font-size: 18px; padding: 4px 8px; }
+  </style>
+</head>
+<body>
+  <iframe id="app" title="SIMS - SUT"></iframe>
+
+  <div id="bar">
+    <span id="msg">Install SIMS on your device</span>
+    <button id="install" type="button">Install</button>
+    <button id="close" type="button" aria-label="Close">&times;</button>
+  </div>
+
+  <script>
+    // لينك تطبيق ستريملايت بتاعك (غيّره هنا لو اللينك مختلف)
+    var APP_URL = "https://sut-sims.streamlit.app/?embed=true";
+    document.getElementById("app").src = APP_URL;
+
+    var bar = document.getElementById("bar");
+    var installBtn = document.getElementById("install");
+    var msg = document.getElementById("msg");
+    var deferred = null;
+
+    function standalone() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+    function dismissed() {
+      try { return sessionStorage.getItem("hideBar") === "1"; } catch (e) { return false; }
+    }
+    function hideBar(remember) {
+      bar.style.display = "none";
+      if (remember) {
+        try { sessionStorage.setItem("hideBar", "1"); } catch (e) {}
+      }
+    }
+
+    document.getElementById("close").addEventListener("click", function () { hideBar(true); });
+
+    // كروم بيبعت الحدث ده لما التطبيق يبقى قابل للتثبيت
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferred = e;
+      if (!standalone() && !dismissed()) { bar.style.display = "flex"; }
+    });
+
+    installBtn.addEventListener("click", function () {
+      if (!deferred) { return; }
+      deferred.prompt();
+      deferred.userChoice.then(function () { deferred = null; hideBar(false); });
+    });
+
+    window.addEventListener("appinstalled", function () { hideBar(false); });
+
+    // آيفون مفيهوش نافذة تثبيت تلقائية، فبنعرض تعليمات بدلها
+    var isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    if (isIOS && !standalone() && !dismissed()) {
+      msg.textContent = "To install: tap Share, then Add to Home Screen";
+      installBtn.style.display = "none";
+      bar.style.display = "flex";
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>
